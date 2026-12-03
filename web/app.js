@@ -152,7 +152,43 @@
       cont.append(q);
       grupo.forEach((a) => pintarLinha(a.simbolo));
     }
+    desenharFita();
+    $("#cmd-lista").innerHTML = est.ativos.map((a) => `<option value="${esc(a.simbolo)}">${esc(a.nome)}</option>`).join("");
   }
+
+  // ---------- Fita de cotações (topo) ----------
+  function desenharFita() {
+    const itens = est.ativos.filter((a) => a.fonte !== "bcb").map((a) =>
+      `<button type="button" class="fita-item" data-sim="${esc(a.simbolo)}"><b>${esc(a.simbolo)}</b> <span class="num" data-p>—</span> <span class="num" data-v></span></button>`).join("");
+    // duas cópias para a rolagem contínua
+    $("#fita").innerHTML = itens + `<span class="fita-copia" aria-hidden="true">${itens}</span>`;
+    est.ativos.forEach((a) => pintarFita(a.simbolo));
+  }
+  function pintarFita(sim) {
+    const a = porSimbolo(sim); const q = est.cot[sim];
+    if (!a || !q) return;
+    for (const el of document.querySelectorAll(`.fita-item[data-sim="${CSS.escape(sim)}"]`)) {
+      el.querySelector("[data-p]").textContent = fmtPreco(q.preco, a);
+      const v = el.querySelector("[data-v]");
+      v.textContent = fmtVar(q.variacao, a); v.className = "num " + tom(q.variacao);
+    }
+  }
+  $("#fita").addEventListener("click", (e) => { const b = e.target.closest(".fita-item"); if (b) selecionar(b.dataset.sim, true); });
+
+  // ---------- Linha de comando: ir para um ativo ----------
+  $("#form-cmd").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const t = $("#cmd").value.trim().toUpperCase(); if (!t) return;
+    const a = est.ativos.find((x) => x.simbolo.toUpperCase() === t || x.codigo.toUpperCase() === t)
+      || est.ativos.find((x) => x.simbolo.toUpperCase().startsWith(t))
+      || est.ativos.find((x) => x.nome.toUpperCase().includes(t));
+    if (!a) { aviso(`Nenhum ativo da lista com “${t}”. Adicione na aba Ativos.`, true); return; }
+    $("#cmd").value = ""; $("#cmd").blur();
+    selecionar(a.simbolo, true);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)) { e.preventDefault(); $("#cmd").focus(); }
+  });
   function novoQuadro(titulo, selo, id) {
     const q = document.createElement("section");
     q.className = "quadro"; q.id = id;
@@ -224,6 +260,7 @@
 
   function pintarLinha(sim, anterior) {
     const a = porSimbolo(sim); const q = est.cot[sim];
+    pintarFita(sim);
     const b = document.querySelector(`.linha-ativo[data-sim="${CSS.escape(sim)}"]`);
     if (!a || !b || !q) return;
     const p = b.querySelector("[data-p]"); const v = b.querySelector("[data-v]");
@@ -279,8 +316,8 @@
     const el = $("#grafico");
     chart = LightweightCharts.createChart(el, {
       autoSize: true,
-      layout: { background: { color: "transparent" }, textColor: cor("--ink-muted"), fontFamily: "Poppins, system-ui, sans-serif" },
-      grid: { vertLines: { color: "#0b2a22" }, horzLines: { color: "#0b2a22" } },
+      layout: { background: { color: "transparent" }, textColor: cor("--ink-muted"), fontFamily: "'IBM Plex Mono', ui-monospace, monospace", fontSize: 11 },
+      grid: { vertLines: { color: "#07241c" }, horzLines: { color: "#07241c" } },
       rightPriceScale: { borderColor: cor("--hairline") },
       timeScale: { borderColor: cor("--hairline"), timeVisible: true, secondsVisible: false },
       crosshair: { mode: 0 },
